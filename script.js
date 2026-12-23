@@ -81,35 +81,183 @@ function drawRoundedRect(x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawBackground() {
+const clouds = [
+  { x: 90, y: 78, scale: 1.0, speed: 0.22 },
+  { x: 330, y: 52, scale: 0.8, speed: 0.16 },
+  { x: 580, y: 95, scale: 1.15, speed: 0.26 },
+  { x: 760, y: 65, scale: 0.72, speed: 0.14 }
+];
+
+const trees = [
+  { x: 75, y: 390, scale: 0.95, canopyColor: "#16a34a" },
+  { x: 165, y: 405, scale: 0.75, canopyColor: "#22c55e" },
+  { x: 645, y: 400, scale: 0.85, canopyColor: "#15803d" },
+  { x: 735, y: 388, scale: 1.05, canopyColor: "#22c55e" }
+];
+
+const flowers = [
+  { x: 55, y: 462, color: "#f43f5e", phase: 0.2 },
+  { x: 130, y: 474, color: "#facc15", phase: 1.1 },
+  { x: 225, y: 468, color: "#ec4899", phase: 2.0 },
+  { x: 315, y: 478, color: "#fb923c", phase: 0.7 },
+  { x: 460, y: 472, color: "#a855f7", phase: 1.8 },
+  { x: 555, y: 466, color: "#f43f5e", phase: 2.6 },
+  { x: 660, y: 476, color: "#facc15", phase: 0.9 },
+  { x: 748, y: 464, color: "#38bdf8", phase: 1.5 }
+];
+
+function drawCloud(cloud) {
+  ctx.save();
+  ctx.translate(cloud.x, cloud.y);
+  ctx.scale(cloud.scale, cloud.scale);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
+  ctx.arc(24, -8, 26, 0, Math.PI * 2);
+  ctx.arc(52, -2, 22, 0, Math.PI * 2);
+  ctx.arc(26, 8, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTree(tree, sway) {
+  ctx.save();
+  ctx.translate(tree.x, tree.y);
+  ctx.scale(tree.scale, tree.scale);
+
+  // Trunk
+  ctx.fillStyle = "#78350f";
+  drawRoundedRect(-9, -45, 18, 52, 5);
+  ctx.fill();
+
+  // Layered canopy
+  ctx.translate(sway * 1.5, 0);
+  ctx.fillStyle = tree.canopyColor;
+  ctx.beginPath();
+  ctx.arc(0, -68, 34, 0, Math.PI * 2);
+  ctx.arc(-22, -52, 24, 0, Math.PI * 2);
+  ctx.arc(22, -52, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soft highlight
+  ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.beginPath();
+  ctx.arc(-8, -76, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawFlower(flower, time) {
+  const sway = Math.sin(time * 0.003 + flower.phase) * 2.5;
+  ctx.save();
+  ctx.translate(flower.x, flower.y);
+
+  // Stem
+  ctx.strokeStyle = "#15803d";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 14);
+  ctx.quadraticCurveTo(sway * 0.5, 6, sway, 0);
+  ctx.stroke();
+
+  // Petals
+  ctx.translate(sway, 0);
+  ctx.fillStyle = flower.color;
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * Math.PI * 2) / 5;
+    ctx.beginPath();
+    ctx.arc(Math.cos(angle) * 5.5, Math.sin(angle) * 5.5, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Center
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBackground(time = 0) {
   const skyGradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  skyGradient.addColorStop(0, "#4f46e5");
-  skyGradient.addColorStop(0.55, "#06b6d4");
-  skyGradient.addColorStop(1, "#fef08a");
+  skyGradient.addColorStop(0, "#38bdf8");
+  skyGradient.addColorStop(0.55, "#7dd3fc");
+  skyGradient.addColorStop(1, "#fef9c3");
 
   ctx.fillStyle = skyGradient;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-  // Soft decorative hills
-  ctx.fillStyle = "#10b981";
+  // Glowing sun
+  const sunPulse = Math.sin(time * 0.002) * 3;
+  ctx.save();
+  ctx.fillStyle = "rgba(253, 224, 71, 0.28)";
   ctx.beginPath();
-  ctx.moveTo(0, HEIGHT - 90);
-  ctx.quadraticCurveTo(WIDTH * 0.25, HEIGHT - 150, WIDTH * 0.5, HEIGHT - 95);
-  ctx.quadraticCurveTo(WIDTH * 0.75, HEIGHT - 45, WIDTH, HEIGHT - 105);
+  ctx.arc(695, 82, 54 + sunPulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(695, 82, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Drifting clouds
+  for (const cloud of clouds) {
+    cloud.x += cloud.speed;
+    if (cloud.x > WIDTH + 90) {
+      cloud.x = -90;
+    }
+    drawCloud(cloud);
+  }
+
+  // Distant rolling hills
+  ctx.fillStyle = "#34d399";
+  ctx.beginPath();
+  ctx.moveTo(0, HEIGHT - 115);
+  ctx.quadraticCurveTo(WIDTH * 0.25, HEIGHT - 175, WIDTH * 0.5, HEIGHT - 120);
+  ctx.quadraticCurveTo(WIDTH * 0.78, HEIGHT - 70, WIDTH, HEIGHT - 130);
   ctx.lineTo(WIDTH, HEIGHT);
   ctx.lineTo(0, HEIGHT);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = "#059669";
+  // Midground grass hill
+  ctx.fillStyle = "#10b981";
   ctx.beginPath();
-  ctx.moveTo(0, HEIGHT - 55);
-  ctx.quadraticCurveTo(WIDTH * 0.3, HEIGHT - 20, WIDTH * 0.6, HEIGHT - 60);
-  ctx.quadraticCurveTo(WIDTH * 0.85, HEIGHT - 90, WIDTH, HEIGHT - 50);
+  ctx.moveTo(0, HEIGHT - 82);
+  ctx.quadraticCurveTo(WIDTH * 0.3, HEIGHT - 45, WIDTH * 0.62, HEIGHT - 88);
+  ctx.quadraticCurveTo(WIDTH * 0.85, HEIGHT - 115, WIDTH, HEIGHT - 78);
   ctx.lineTo(WIDTH, HEIGHT);
   ctx.lineTo(0, HEIGHT);
   ctx.closePath();
   ctx.fill();
+
+  // Trees
+  const treeSway = Math.sin(time * 0.0018);
+  for (const tree of trees) {
+    drawTree(tree, treeSway);
+  }
+
+  // Foreground grass strip
+  ctx.fillStyle = "#059669";
+  ctx.fillRect(0, HEIGHT - 48, WIDTH, 48);
+
+  // Swaying grass blades
+  ctx.strokeStyle = "#22c55e";
+  ctx.lineWidth = 2;
+  for (let x = 8; x < WIDTH; x += 18) {
+    const bladeSway = Math.sin(time * 0.003 + x * 0.05) * 3;
+    ctx.beginPath();
+    ctx.moveTo(x, HEIGHT - 46);
+    ctx.quadraticCurveTo(x + bladeSway * 0.5, HEIGHT - 54, x + bladeSway, HEIGHT - 60);
+    ctx.stroke();
+  }
+
+  // Flowers
+  for (const flower of flowers) {
+    drawFlower(flower, time);
+  }
 }
 
 function updateAndDrawFloatingLetters(time) {
@@ -367,7 +515,7 @@ window.addEventListener("keydown", (event) => {
 });
 
 function gameLoop(time) {
-  drawBackground();
+  drawBackground(time);
   updateAndDrawFloatingLetters(time);
 
   if (gameState === "welcome") {
