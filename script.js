@@ -25,6 +25,10 @@ let collectedLetters = [];
 let collectionEffects = [];
 let currentTargetWord = "CAT";
 let wordSlots = [];
+let placementHistory = [];
+let collectedTileRects = [];
+let slotRects = [];
+const undoButton = { x: 255, y: 19, w: 72, h: 36, label: "Undo" };
 
 function createGameLetter() {
   return {
@@ -43,8 +47,43 @@ function initGameLetters() {
   gameLetters = Array.from({ length: MAX_GAME_LETTERS }, createGameLetter);
   collectedLetters = [];
   collectionEffects = [];
+  placementHistory = [];
   currentTargetWord = TARGET_WORDS[Math.floor(Math.random() * TARGET_WORDS.length)];
   wordSlots = Array(currentTargetWord.length).fill(null);
+}
+
+function placeCollectedLetter(collectedIndex) {
+  const emptySlotIndex = wordSlots.indexOf(null);
+  if (emptySlotIndex === -1) return;
+  if (collectedIndex < 0 || collectedIndex >= collectedLetters.length) return;
+
+  const [letter] = collectedLetters.splice(collectedIndex, 1);
+  wordSlots[emptySlotIndex] = letter;
+  placementHistory.push({ slotIndex: emptySlotIndex, letter });
+}
+
+function removeLetterFromSlot(slotIndex) {
+  const letter = wordSlots[slotIndex];
+  if (!letter) return;
+
+  wordSlots[slotIndex] = null;
+  collectedLetters.push(letter);
+
+  for (let i = placementHistory.length - 1; i >= 0; i--) {
+    if (placementHistory[i].slotIndex === slotIndex) {
+      placementHistory.splice(i, 1);
+      break;
+    }
+  }
+}
+
+function undoLastPlacement() {
+  if (placementHistory.length === 0) return;
+  const last = placementHistory.pop();
+  if (wordSlots[last.slotIndex] !== null) {
+    collectedLetters.push(wordSlots[last.slotIndex]);
+    wordSlots[last.slotIndex] = null;
+  }
 }
 
 // Floating alphabet tiles for the welcome screen
@@ -627,7 +666,20 @@ function drawTargetWordPanel() {
   ctx.textBaseline = "middle";
   ctx.fillText(`Target: ${currentTargetWord}`, 32, 37);
 
-  // Empty slots for arranging the required letters
+  // Undo button
+  const canUndo = placementHistory.length > 0;
+  ctx.fillStyle = canUndo ? "#f97316" : "rgba(255, 255, 255, 0.12)";
+  drawRoundedRect(undoButton.x, undoButton.y, undoButton.w, undoButton.h, 8);
+  ctx.fill();
+  ctx.strokeStyle = canUndo ? "#ffffff" : "rgba(255, 255, 255, 0.25)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = canUndo ? "#ffffff" : "rgba(255, 255, 255, 0.4)";
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(undoButton.label, undoButton.x + undoButton.w / 2, undoButton.y + undoButton.h / 2 + 1);
+
+  // Empty/filled slots for arranging the required letters
   const slotSize = 36;
   const gap = 10;
   const totalSlotsWidth =
@@ -635,8 +687,11 @@ function drawTargetWordPanel() {
   const startX = WIDTH - 32 - totalSlotsWidth;
   const slotY = 19;
 
+  slotRects = [];
   wordSlots.forEach((letter, index) => {
     const sx = startX + index * (slotSize + gap);
+    slotRects.push({ x: sx, y: slotY, w: slotSize, h: slotSize, index });
+
     ctx.fillStyle = letter ? "#22c55e" : "rgba(255, 255, 255, 0.12)";
     drawRoundedRect(sx, slotY, slotSize, slotSize, 8);
     ctx.fill();
@@ -658,7 +713,7 @@ function drawTargetWordPanel() {
 function drawCollectedTray() {
   ctx.save();
   ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
-  drawRoundedRect(16, 70, WIDTH - 32, 34, 10);
+  drawRoundedRect(16, 70, WIDTH - 32, 38, 10);
   ctx.fill();
 
   ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
@@ -669,12 +724,40 @@ function drawCollectedTray() {
   ctx.font = "bold 14px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("Collected:", 30, 87);
+  ctx.fillText("Collected:", 30, 89);
 
-  const displayLetters = collectedLetters.slice(-14).join("  ");
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 16px system-ui, sans-serif";
-  ctx.fillText(displayLetters || "Touch letters to collect!", 112, 87);
+  collectedTileRects = [];
+  if (collectedLetters.length === 0) {
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "14px system-ui, sans-serif";
+    ctx.fillText("Touch letters to collect, then click them here to place!", 112, 89);
+  } else {
+    const startIdx = Math.max(0, collectedLetters.length - 16);
+    let tileX = 112;
+    const tileY = 75;
+    const tileSize = 28;
+
+    for (let i = startIdx; i < collectedLetters.length; i++) {
+      const letter = collectedLetters[i];
+      collectedTileRects.push({ x: tileX, y: tileY, w: tileSize, h: tileSize, index: i });
+
+      ctx.fillStyle = "#0ea5e9";
+      drawRoundedRect(tileX, tileY, tileSize, tileSize, 6);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 15px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(letter, tileX + tileSize / 2, tileY + tileSize / 2 + 1);
+
+      tileX += tileSize + 8;
+    }
+  }
   ctx.restore();
 }
 
@@ -797,6 +880,25 @@ canvas.addEventListener("click", (event) => {
       hoveredButton = null;
       canvas.style.cursor = "default";
     }
+  } else if (gameState === "playing") {
+    if (isInsideButton(pos, undoButton)) {
+      undoLastPlacement();
+      return;
+    }
+
+    for (const rect of collectedTileRects) {
+      if (isInsideButton(pos, rect)) {
+        placeCollectedLetter(rect.index);
+        return;
+      }
+    }
+
+    for (const rect of slotRects) {
+      if (isInsideButton(pos, rect)) {
+        removeLetterFromSlot(rect.index);
+        return;
+      }
+    }
   }
 });
 
@@ -823,6 +925,9 @@ window.addEventListener("keydown", (event) => {
   } else if (gameState === "playing") {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
       event.preventDefault();
+    } else if (event.key === "Backspace") {
+      event.preventDefault();
+      undoLastPlacement();
     }
   }
 });
