@@ -44,15 +44,16 @@ let feedbackMessage = { text: "", color: "#ffffff", timer: 0 };
 const undoButton = { x: 255, y: 19, w: 72, h: 36, label: "Undo" };
 
 function createGameLetter() {
+  const isLevel2 = currentLevel >= 2;
   return {
     letter: LETTERS[Math.floor(Math.random() * LETTERS.length)],
-    x: 50 + Math.random() * (WIDTH - 100),
-    y: 65 + Math.random() * (HEIGHT - 150),
+    x: (isLevel2 ? 70 : 50) + Math.random() * (WIDTH - (isLevel2 ? 140 : 100)),
+    y: (isLevel2 ? 115 : 65) + Math.random() * (HEIGHT - (isLevel2 ? 195 : 150)),
     radius: 20,
     color: TILE_COLORS[Math.floor(Math.random() * TILE_COLORS.length)],
     phase: Math.random() * Math.PI * 2,
-    vx: (Math.random() - 0.5) * 0.7,
-    vy: (Math.random() - 0.5) * 0.7
+    vx: (Math.random() - 0.5) * (isLevel2 ? 0.95 : 0.7),
+    vy: (Math.random() - 0.5) * (isLevel2 ? 0.95 : 0.7)
   };
 }
 
@@ -355,7 +356,103 @@ function drawFlower(flower, time) {
   ctx.restore();
 }
 
+const level2Stars = Array.from({ length: 36 }, () => ({
+  x: Math.random() * WIDTH,
+  y: Math.random() * (HEIGHT * 0.55),
+  radius: 1 + Math.random() * 1.8,
+  phase: Math.random() * Math.PI * 2
+}));
+
+const level2Fireflies = Array.from({ length: 14 }, () => ({
+  x: Math.random() * WIDTH,
+  y: HEIGHT - 150 + Math.random() * 110,
+  vx: (Math.random() - 0.5) * 0.5,
+  vy: (Math.random() - 0.5) * 0.4,
+  phase: Math.random() * Math.PI * 2
+}));
+
+function drawLevel2Background(time = 0) {
+  // Twilight / starry sunset sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+  skyGrad.addColorStop(0, "#1e1b4b");
+  skyGrad.addColorStop(0.5, "#4c1d95");
+  skyGrad.addColorStop(1, "#be185d");
+
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  // Twinkling stars
+  for (const star of level2Stars) {
+    const alpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 0.002 + star.phase));
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Glowing crescent moon
+  ctx.save();
+  ctx.fillStyle = "rgba(253, 224, 71, 0.2)";
+  ctx.beginPath();
+  ctx.arc(115, 88, 46, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(115, 88, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#311b6b";
+  ctx.beginPath();
+  ctx.arc(127, 80, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Distant twilight hills
+  ctx.fillStyle = "#312e81";
+  ctx.beginPath();
+  ctx.moveTo(0, HEIGHT - 125);
+  ctx.quadraticCurveTo(WIDTH * 0.3, HEIGHT - 185, WIDTH * 0.6, HEIGHT - 120);
+  ctx.quadraticCurveTo(WIDTH * 0.85, HEIGHT - 75, WIDTH, HEIGHT - 135);
+  ctx.lineTo(WIDTH, HEIGHT);
+  ctx.lineTo(0, HEIGHT);
+  ctx.closePath();
+  ctx.fill();
+
+  // Foreground night meadow
+  ctx.fillStyle = "#0f766e";
+  ctx.beginPath();
+  ctx.moveTo(0, HEIGHT - 75);
+  ctx.quadraticCurveTo(WIDTH * 0.25, HEIGHT - 45, WIDTH * 0.55, HEIGHT - 82);
+  ctx.quadraticCurveTo(WIDTH * 0.82, HEIGHT - 110, WIDTH, HEIGHT - 70);
+  ctx.lineTo(WIDTH, HEIGHT);
+  ctx.lineTo(0, HEIGHT);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#115e59";
+  ctx.fillRect(0, HEIGHT - 46, WIDTH, 46);
+
+  // Glowing fireflies
+  for (const f of level2Fireflies) {
+    f.x += f.vx;
+    f.y += f.vy;
+    if (f.x < 10 || f.x > WIDTH - 10) f.vx *= -1;
+    if (f.y < HEIGHT - 170 || f.y > HEIGHT - 30) f.vy *= -1;
+
+    const glow = 0.45 + 0.55 * Math.abs(Math.sin(time * 0.004 + f.phase));
+    ctx.fillStyle = `rgba(253, 224, 71, ${glow.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawBackground(time = 0) {
+  if (currentLevel >= 2 && gameState !== "welcome" && gameState !== "howToPlay") {
+    drawLevel2Background(time);
+    return;
+  }
   const skyGradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
   skyGradient.addColorStop(0, "#38bdf8");
   skyGradient.addColorStop(0.55, "#7dd3fc");
