@@ -15,6 +15,8 @@ let timeLeft = LEVEL_TIME_LIMIT;
 let wordsCompleted = 0;
 let lastFrameTime = 0;
 let celebrationConfetti = [];
+let level2Switches = [];
+let level2GateOpen = false;
 
 const keys = {};
 
@@ -75,6 +77,15 @@ function initGameLetters(level = 1) {
   const pool = TARGET_WORDS_BY_LEVEL[currentLevel] || TARGET_WORDS_BY_LEVEL[1];
   currentTargetWord = pool[Math.floor(Math.random() * pool.length)];
   wordSlots = Array(currentTargetWord.length).fill(null);
+
+  level2GateOpen = false;
+  level2Switches =
+    currentLevel >= 2
+      ? [
+          { x: 110, y: HEIGHT - 110, radius: 18, active: false, type: "path", label: "Gate" },
+          { x: WIDTH - 110, y: HEIGHT - 110, radius: 18, active: false, type: "letters", label: "Letters" }
+        ]
+      : [];
 }
 
 function nextTargetWord() {
@@ -800,6 +811,73 @@ function updatePlayer() {
 
   player.x = Math.max(marginX, Math.min(WIDTH - marginX, player.x));
   player.y = Math.max(marginTop, Math.min(HEIGHT - marginBottom, player.y));
+
+  // Level 2 closed path barrier (vertical gate at x = 400, y from 120 to 340)
+  if (currentLevel >= 2 && !level2GateOpen) {
+    const gateX = WIDTH / 2;
+    if (player.y > 120 && player.y < 340 && Math.abs(player.x - gateX) < player.radius + 8) {
+      if (player.x < gateX) {
+        player.x = gateX - (player.radius + 8);
+      } else {
+        player.x = gateX + (player.radius + 8);
+      }
+    }
+  }
+}
+
+function updateAndDrawLevel2Switches(time) {
+  if (currentLevel < 2) return;
+
+  // Draw path barrier if gate is closed
+  if (!level2GateOpen) {
+    ctx.save();
+    const pulse = 0.6 + 0.4 * Math.sin(time * 0.006);
+    ctx.fillStyle = `rgba(244, 63, 94, ${pulse.toFixed(2)})`;
+    drawRoundedRect(WIDTH / 2 - 6, 120, 12, 220, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#fda4af";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Update & draw switches
+  for (const sw of level2Switches) {
+    const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
+    if (!sw.active && dist < player.radius + sw.radius) {
+      sw.active = true;
+      if (sw.type === "path") {
+        level2GateOpen = true;
+        feedbackMessage = { text: "Path Opened!", color: "#4ade80", timer: 70 };
+      } else if (sw.type === "letters") {
+        // Spawn needed target letters to boost availability
+        for (const ch of currentTargetWord) {
+          const bonus = createGameLetter();
+          bonus.letter = ch;
+          gameLetters.push(bonus);
+        }
+        feedbackMessage = { text: "Bonus Target Letters Unlocked!", color: "#38bdf8", timer: 70 };
+      }
+    }
+
+    ctx.save();
+    ctx.translate(sw.x, sw.y);
+    ctx.fillStyle = sw.active ? "#22c55e" : "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(0, 0, sw.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(sw.active ? "ON" : sw.label, 0, 1);
+    ctx.restore();
+  }
 }
 
 function spawnCollectionEffect(x, y, letter, color) {
@@ -1267,6 +1345,7 @@ function gameLoop(time) {
       gameState = "gameOver";
     } else {
       updatePlayer();
+      updateAndDrawLevel2Switches(time);
       updateAndDrawGameLetters(time);
       drawPlayer(time);
       updateAndDrawCollectionEffects();
