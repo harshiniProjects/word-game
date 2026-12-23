@@ -8,7 +8,7 @@ let gameState = "welcome"; // "welcome" | "howToPlay" | "playing" | "levelComple
 let mousePos = { x: 0, y: 0 };
 let hoveredButton = null;
 
-const LEVEL_TIME_LIMIT = 45;
+const LEVEL_TIME_LIMIT = 60;
 const LEVEL_2_TIME_LIMIT = 60;
 const LEVEL_2_MAX_COLLECTIONS = 18;
 const LEVEL_WORDS_GOAL = 3;
