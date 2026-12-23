@@ -84,6 +84,13 @@ const muteButton = {
   h: 30
 };
 
+const pauseButton = {
+  x: 16,
+  y: HEIGHT - 42,
+  w: 88,
+  h: 30
+};
+
 const player = {
   x: WIDTH / 2,
   y: HEIGHT - 85,
@@ -316,6 +323,36 @@ const buttons = {
     w: 220,
     h: 52,
     label: "Next Level",
+    colorTop: "#38bdf8",
+    colorBottom: "#0284c7",
+    shadow: "#0369a1"
+  },
+  resume: {
+    x: WIDTH / 2 - 110,
+    y: 230,
+    w: 220,
+    h: 52,
+    label: "Resume",
+    colorTop: "#22c55e",
+    colorBottom: "#16a34a",
+    shadow: "#15803d"
+  },
+  restart: {
+    x: WIDTH / 2 - 110,
+    y: 300,
+    w: 220,
+    h: 52,
+    label: "Restart",
+    colorTop: "#f97316",
+    colorBottom: "#ea580c",
+    shadow: "#c2410c"
+  },
+  retry: {
+    x: WIDTH / 2 - 110,
+    y: 340,
+    w: 220,
+    h: 52,
+    label: "Retry Level",
     colorTop: "#38bdf8",
     colorBottom: "#0284c7",
     shadow: "#0369a1"
@@ -750,11 +787,16 @@ function drawEndScreen(isWin) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
+  const isFinalVictory = isWin && currentLevel >= 2;
   ctx.fillStyle = isWin ? "#fde047" : "#fb7185";
   ctx.font = "800 32px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    isWin ? `Congratulations! Level ${currentLevel} Complete!` : "Time's Up!",
+    isFinalVictory
+      ? "Victory! All Levels Complete!"
+      : isWin
+        ? `Congratulations! Level ${currentLevel} Complete!`
+        : "Game Over! Time's Up!",
     WIDTH / 2,
     145
   );
@@ -771,16 +813,22 @@ function drawEndScreen(isWin) {
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "15px system-ui, sans-serif";
   ctx.fillText(
-    isWin ? "Awesome word building! Ready for the next challenge?" : "Keep practicing—you've got this!",
+    isFinalVictory
+      ? "You mastered every word challenge!"
+      : isWin
+        ? "Awesome word building! Ready for the next challenge?"
+        : "Keep practicing—you've got this!",
     WIDTH / 2,
     292
   );
   ctx.restore();
 
-  if (isWin) {
+  if (isFinalVictory) {
+    drawButton(buttons.playAgain, hoveredButton === "playAgain");
+  } else if (isWin) {
     drawButton(buttons.nextLevel, hoveredButton === "nextLevel");
   } else {
-    drawButton(buttons.playAgain, hoveredButton === "playAgain");
+    drawButton(buttons.retry, hoveredButton === "retry");
   }
 }
 
@@ -840,6 +888,45 @@ function drawHowToPlayScreen() {
   ctx.restore();
 
   drawButton(buttons.back, hoveredButton === "back");
+}
+
+function drawPauseButton() {
+  if (gameState !== "playing") return;
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+  drawRoundedRect(pauseButton.x, pauseButton.y, pauseButton.w, pauseButton.h, 8);
+  ctx.fill();
+
+  ctx.strokeStyle = hoveredButton === "pause" ? "#ffffff" : "rgba(255, 255, 255, 0.4)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Pause (P)", pauseButton.x + pauseButton.w / 2, pauseButton.y + pauseButton.h / 2 + 1);
+  ctx.restore();
+}
+
+function drawPauseScreen() {
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+  drawRoundedRect(180, 110, WIDTH - 360, HEIGHT - 220, 22);
+  ctx.fill();
+
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = "#fde047";
+  ctx.font = "800 34px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Game Paused", WIDTH / 2, 175);
+  ctx.restore();
+
+  drawButton(buttons.resume, hoveredButton === "resume");
+  drawButton(buttons.restart, hoveredButton === "restart");
 }
 
 function drawMuteButton() {
@@ -1334,10 +1421,16 @@ canvas.addEventListener("mousemove", (event) => {
     else if (isInsideButton(mousePos, buttons.howToPlay)) hoveredButton = "howToPlay";
   } else if (gameState === "howToPlay") {
     if (isInsideButton(mousePos, buttons.back)) hoveredButton = "back";
+  } else if (gameState === "playing") {
+    if (isInsideButton(mousePos, pauseButton)) hoveredButton = "pause";
+  } else if (gameState === "paused") {
+    if (isInsideButton(mousePos, buttons.resume)) hoveredButton = "resume";
+    else if (isInsideButton(mousePos, buttons.restart)) hoveredButton = "restart";
   } else if (gameState === "levelComplete") {
-    if (isInsideButton(mousePos, buttons.nextLevel)) hoveredButton = "nextLevel";
+    if (currentLevel >= 2 && isInsideButton(mousePos, buttons.playAgain)) hoveredButton = "playAgain";
+    else if (currentLevel < 2 && isInsideButton(mousePos, buttons.nextLevel)) hoveredButton = "nextLevel";
   } else if (gameState === "gameOver") {
-    if (isInsideButton(mousePos, buttons.playAgain)) hoveredButton = "playAgain";
+    if (isInsideButton(mousePos, buttons.retry)) hoveredButton = "retry";
   }
 
   canvas.style.cursor = hoveredButton ? "pointer" : "default";
@@ -1372,6 +1465,12 @@ canvas.addEventListener("click", (event) => {
       canvas.style.cursor = "default";
     }
   } else if (gameState === "playing") {
+    if (isInsideButton(pos, pauseButton)) {
+      gameState = "paused";
+      hoveredButton = null;
+      return;
+    }
+
     if (isInsideButton(pos, undoButton)) {
       undoLastPlacement();
       return;
@@ -1390,16 +1489,33 @@ canvas.addEventListener("click", (event) => {
         return;
       }
     }
+  } else if (gameState === "paused") {
+    if (isInsideButton(pos, buttons.resume)) {
+      lastFrameTime = performance.now();
+      gameState = "playing";
+      hoveredButton = null;
+      canvas.style.cursor = "default";
+    } else if (isInsideButton(pos, buttons.restart)) {
+      initGameLetters(1);
+      gameState = "playing";
+      hoveredButton = null;
+      canvas.style.cursor = "default";
+    }
   } else if (gameState === "levelComplete") {
-    if (isInsideButton(pos, buttons.nextLevel)) {
+    if (currentLevel >= 2 && isInsideButton(pos, buttons.playAgain)) {
+      initGameLetters(1);
+      gameState = "playing";
+      hoveredButton = null;
+      canvas.style.cursor = "default";
+    } else if (currentLevel < 2 && isInsideButton(pos, buttons.nextLevel)) {
       initGameLetters(currentLevel + 1);
       gameState = "playing";
       hoveredButton = null;
       canvas.style.cursor = "default";
     }
   } else if (gameState === "gameOver") {
-    if (isInsideButton(pos, buttons.playAgain)) {
-      initGameLetters(1);
+    if (isInsideButton(pos, buttons.retry)) {
+      initGameLetters(currentLevel);
       gameState = "playing";
       hoveredButton = null;
       canvas.style.cursor = "default";
@@ -1433,6 +1549,13 @@ window.addEventListener("keydown", (event) => {
     } else if (event.key === "Backspace") {
       event.preventDefault();
       undoLastPlacement();
+    } else if (event.key.toLowerCase() === "p" || event.key === "Escape") {
+      gameState = "paused";
+    }
+  } else if (gameState === "paused") {
+    if (event.key.toLowerCase() === "p" || event.key === "Escape") {
+      lastFrameTime = performance.now();
+      gameState = "playing";
     }
   }
 });
@@ -1469,12 +1592,15 @@ function gameLoop(time) {
       drawCollectedTray();
       drawFeedbackMessage();
     }
+  } else if (gameState === "paused") {
+    drawPauseScreen();
   } else if (gameState === "levelComplete") {
     drawEndScreen(true);
   } else if (gameState === "gameOver") {
     drawEndScreen(false);
   }
 
+  drawPauseButton();
   drawMuteButton();
   requestAnimationFrame(gameLoop);
 }
