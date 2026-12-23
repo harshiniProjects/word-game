@@ -10,9 +10,11 @@ let hoveredButton = null;
 
 const LEVEL_TIME_LIMIT = 45;
 const LEVEL_WORDS_GOAL = 3;
+let currentLevel = 1;
 let timeLeft = LEVEL_TIME_LIMIT;
 let wordsCompleted = 0;
 let lastFrameTime = 0;
+let celebrationConfetti = [];
 
 const keys = {};
 
@@ -25,7 +27,10 @@ const player = {
 };
 
 const MAX_GAME_LETTERS = 10;
-const TARGET_WORDS = ["CAT", "DOG", "SUN", "BAT", "HAT", "PEN", "BOX", "CUP"];
+const TARGET_WORDS_BY_LEVEL = {
+  1: ["CAT", "DOG", "SUN", "BAT", "HAT", "PEN", "BOX", "CUP"],
+  2: ["STAR", "FROG", "TREE", "BOOK", "CAKE", "BIRD", "FISH", "MOON"]
+};
 let gameLetters = [];
 let collectedLetters = [];
 let collectionEffects = [];
@@ -51,22 +56,29 @@ function createGameLetter() {
   };
 }
 
-function initGameLetters() {
+function initGameLetters(level = 1) {
+  currentLevel = level;
   gameLetters = Array.from({ length: MAX_GAME_LETTERS }, createGameLetter);
   collectedLetters = [];
   collectionEffects = [];
   placementHistory = [];
-  score = 0;
+  if (level === 1) score = 0;
   wordsCompleted = 0;
   timeLeft = LEVEL_TIME_LIMIT;
   lastFrameTime = performance.now();
-  feedbackMessage = { text: "Level 1: Complete 3 words in 45s!", color: "#38bdf8", timer: 110 };
-  currentTargetWord = TARGET_WORDS[Math.floor(Math.random() * TARGET_WORDS.length)];
+  feedbackMessage = {
+    text: `Level ${currentLevel}: Complete ${LEVEL_WORDS_GOAL} words in ${LEVEL_TIME_LIMIT}s!`,
+    color: "#38bdf8",
+    timer: 110
+  };
+  const pool = TARGET_WORDS_BY_LEVEL[currentLevel] || TARGET_WORDS_BY_LEVEL[1];
+  currentTargetWord = pool[Math.floor(Math.random() * pool.length)];
   wordSlots = Array(currentTargetWord.length).fill(null);
 }
 
 function nextTargetWord() {
-  const candidates = TARGET_WORDS.filter((w) => w !== currentTargetWord);
+  const pool = TARGET_WORDS_BY_LEVEL[currentLevel] || TARGET_WORDS_BY_LEVEL[1];
+  const candidates = pool.filter((w) => w !== currentTargetWord);
   currentTargetWord = candidates[Math.floor(Math.random() * candidates.length)];
   wordSlots = Array(currentTargetWord.length).fill(null);
   placementHistory = [];
@@ -81,6 +93,16 @@ function checkWordCompletion() {
     wordsCompleted += 1;
 
     if (wordsCompleted >= LEVEL_WORDS_GOAL) {
+      celebrationConfetti = Array.from({ length: 45 }, () => ({
+        x: Math.random() * WIDTH,
+        y: Math.random() * -HEIGHT,
+        size: 6 + Math.random() * 6,
+        speedY: 1.5 + Math.random() * 2.5,
+        speedX: (Math.random() - 0.5) * 1.4,
+        color: TILE_COLORS[Math.floor(Math.random() * TILE_COLORS.length)],
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.1
+      }));
       gameState = "levelComplete";
       return;
     }
@@ -208,6 +230,16 @@ const buttons = {
     colorTop: "#22c55e",
     colorBottom: "#16a34a",
     shadow: "#15803d"
+  },
+  nextLevel: {
+    x: WIDTH / 2 - 110,
+    y: 340,
+    w: 220,
+    h: 52,
+    label: "Next Level",
+    colorTop: "#38bdf8",
+    colorBottom: "#0284c7",
+    shadow: "#0369a1"
   }
 };
 
@@ -509,10 +541,34 @@ function drawWelcomeScreen(time) {
   drawButton(buttons.howToPlay, hoveredButton === "howToPlay");
 }
 
+function drawCelebrationConfetti() {
+  for (const c of celebrationConfetti) {
+    c.y += c.speedY;
+    c.x += c.speedX;
+    c.angle += c.spin;
+
+    if (c.y > HEIGHT + 20) {
+      c.y = -20;
+      c.x = Math.random() * WIDTH;
+    }
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.angle);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+    ctx.restore();
+  }
+}
+
 function drawEndScreen(isWin) {
+  if (isWin) {
+    drawCelebrationConfetti();
+  }
+
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-  drawRoundedRect(140, 85, WIDTH - 280, HEIGHT - 170, 22);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+  drawRoundedRect(140, 80, WIDTH - 280, HEIGHT - 160, 22);
   ctx.fill();
 
   ctx.strokeStyle = isWin ? "#4ade80" : "#fb7185";
@@ -520,29 +576,37 @@ function drawEndScreen(isWin) {
   ctx.stroke();
 
   ctx.fillStyle = isWin ? "#fde047" : "#fb7185";
-  ctx.font = "800 34px system-ui, sans-serif";
+  ctx.font = "800 32px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(isWin ? "Level 1 Complete!" : "Time's Up!", WIDTH / 2, 155);
+  ctx.fillText(
+    isWin ? `Congratulations! Level ${currentLevel} Complete!` : "Time's Up!",
+    WIDTH / 2,
+    145
+  );
 
   ctx.fillStyle = "#f8fafc";
   ctx.font = "600 20px system-ui, sans-serif";
   ctx.fillText(
     `Words Completed: ${wordsCompleted} / ${LEVEL_WORDS_GOAL}`,
     WIDTH / 2,
-    215
+    205
   );
-  ctx.fillText(`Final Score: ${score}`, WIDTH / 2, 255);
+  ctx.fillText(`Final Score: ${score}`, WIDTH / 2, 245);
 
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "15px system-ui, sans-serif";
   ctx.fillText(
-    isWin ? "Great job! You mastered Level 1!" : "Keep practicing—you've got this!",
+    isWin ? "Awesome word building! Ready for the next challenge?" : "Keep practicing—you've got this!",
     WIDTH / 2,
-    298
+    292
   );
   ctx.restore();
 
-  drawButton(buttons.playAgain, hoveredButton === "playAgain");
+  if (isWin) {
+    drawButton(buttons.nextLevel, hoveredButton === "nextLevel");
+  } else {
+    drawButton(buttons.playAgain, hoveredButton === "playAgain");
+  }
 }
 
 function drawHowToPlayScreen() {
@@ -766,7 +830,7 @@ function drawTargetWordPanel() {
   ctx.font = "bold 16px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(`Level 1  |  Target: ${currentTargetWord}`, 32, 27);
+  ctx.fillText(`Level ${currentLevel}  |  Target: ${currentTargetWord}`, 32, 27);
 
   ctx.fillStyle = "#4ade80";
   ctx.font = "bold 14px system-ui, sans-serif";
@@ -989,7 +1053,9 @@ canvas.addEventListener("mousemove", (event) => {
     else if (isInsideButton(mousePos, buttons.howToPlay)) hoveredButton = "howToPlay";
   } else if (gameState === "howToPlay") {
     if (isInsideButton(mousePos, buttons.back)) hoveredButton = "back";
-  } else if (gameState === "levelComplete" || gameState === "gameOver") {
+  } else if (gameState === "levelComplete") {
+    if (isInsideButton(mousePos, buttons.nextLevel)) hoveredButton = "nextLevel";
+  } else if (gameState === "gameOver") {
     if (isInsideButton(mousePos, buttons.playAgain)) hoveredButton = "playAgain";
   }
 
@@ -1035,9 +1101,16 @@ canvas.addEventListener("click", (event) => {
         return;
       }
     }
-  } else if (gameState === "levelComplete" || gameState === "gameOver") {
+  } else if (gameState === "levelComplete") {
+    if (isInsideButton(pos, buttons.nextLevel)) {
+      initGameLetters(currentLevel + 1);
+      gameState = "playing";
+      hoveredButton = null;
+      canvas.style.cursor = "default";
+    }
+  } else if (gameState === "gameOver") {
     if (isInsideButton(pos, buttons.playAgain)) {
-      initGameLetters();
+      initGameLetters(1);
       gameState = "playing";
       hoveredButton = null;
       canvas.style.cursor = "default";
