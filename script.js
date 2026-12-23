@@ -18,6 +18,30 @@ const player = {
   facing: 1
 };
 
+const MAX_GAME_LETTERS = 10;
+let gameLetters = [];
+let collectedLetters = [];
+let collectionEffects = [];
+
+function createGameLetter() {
+  return {
+    letter: LETTERS[Math.floor(Math.random() * LETTERS.length)],
+    x: 50 + Math.random() * (WIDTH - 100),
+    y: 65 + Math.random() * (HEIGHT - 150),
+    radius: 20,
+    color: TILE_COLORS[Math.floor(Math.random() * TILE_COLORS.length)],
+    phase: Math.random() * Math.PI * 2,
+    vx: (Math.random() - 0.5) * 0.7,
+    vy: (Math.random() - 0.5) * 0.7
+  };
+}
+
+function initGameLetters() {
+  gameLetters = Array.from({ length: MAX_GAME_LETTERS }, createGameLetter);
+  collectedLetters = [];
+  collectionEffects = [];
+}
+
 // Floating alphabet tiles for the welcome screen
 const TILE_COLORS = [
   "#f43f5e",
@@ -471,6 +495,139 @@ function updatePlayer() {
   player.y = Math.max(marginTop, Math.min(HEIGHT - marginBottom, player.y));
 }
 
+function spawnCollectionEffect(x, y, letter, color) {
+  const particles = Array.from({ length: 12 }, (_, i) => {
+    const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+    const speed = 1.8 + Math.random() * 2.6;
+    return {
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 3 + Math.random() * 3,
+      color: i % 2 === 0 ? color : "#fde047"
+    };
+  });
+
+  collectionEffects.push({
+    x,
+    y,
+    letter,
+    color,
+    life: 1,
+    particles
+  });
+}
+
+function updateAndDrawGameLetters(time) {
+  for (let i = gameLetters.length - 1; i >= 0; i--) {
+    const item = gameLetters[i];
+    item.x += item.vx;
+    item.y += item.vy + Math.sin(time * 0.004 + item.phase) * 0.35;
+
+    if (item.x < 40 || item.x > WIDTH - 40) item.vx *= -1;
+    if (item.y < 60 || item.y > HEIGHT - 65) item.vy *= -1;
+
+    // Check collision with player
+    const dx = player.x - item.x;
+    const dy = player.y - item.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < player.radius + item.radius) {
+      collectedLetters.push(item.letter);
+      spawnCollectionEffect(item.x, item.y, item.letter, item.color);
+      gameLetters.splice(i, 1);
+      gameLetters.push(createGameLetter());
+      continue;
+    }
+
+    // Draw floating letter tile
+    ctx.save();
+    ctx.translate(item.x, item.y);
+
+    const size = item.radius * 2;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+    drawRoundedRect(-item.radius + 2, -item.radius + 4, size, size, 10);
+    ctx.fill();
+
+    ctx.fillStyle = item.color;
+    drawRoundedRect(-item.radius, -item.radius, size, size, 10);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 22px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(item.letter, 0, 1);
+    ctx.restore();
+  }
+}
+
+function updateAndDrawCollectionEffects() {
+  for (let i = collectionEffects.length - 1; i >= 0; i--) {
+    const fx = collectionEffects[i];
+    fx.life -= 0.03;
+
+    if (fx.life <= 0) {
+      collectionEffects.splice(i, 1);
+      continue;
+    }
+
+    ctx.save();
+    ctx.globalAlpha = fx.life;
+
+    // Sparkle particles
+    for (const p of fx.particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * fx.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Floating +Letter pop-up
+    const floatY = fx.y - (1 - fx.life) * 32;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = fx.color;
+    ctx.lineWidth = 3;
+    ctx.font = "900 22px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.strokeText(`+${fx.letter}`, fx.x, floatY);
+    ctx.fillText(`+${fx.letter}`, fx.x, floatY);
+
+    ctx.restore();
+  }
+}
+
+function drawCollectedTray() {
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.6)";
+  drawRoundedRect(16, 12, WIDTH - 32, 40, 12);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#fde047";
+  ctx.font = "bold 15px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Collected:", 30, 32);
+
+  const displayLetters = collectedLetters.slice(-14).join("  ");
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 18px system-ui, sans-serif";
+  ctx.fillText(displayLetters || "Touch letters to collect!", 118, 32);
+  ctx.restore();
+}
+
 function drawPlayer(time) {
   const bob = Math.sin(time * 0.008) * 2.5;
   const px = player.x;
@@ -575,6 +732,7 @@ canvas.addEventListener("click", (event) => {
 
   if (gameState === "welcome") {
     if (isInsideButton(pos, buttons.start)) {
+      initGameLetters();
       gameState = "playing";
       hoveredButton = null;
       canvas.style.cursor = "default";
@@ -603,6 +761,7 @@ window.addEventListener("keydown", (event) => {
     }
   } else if (gameState === "welcome") {
     if (event.key === "Enter") {
+      initGameLetters();
       gameState = "playing";
       hoveredButton = null;
       canvas.style.cursor = "default";
@@ -633,7 +792,10 @@ function gameLoop(time) {
     drawHowToPlayScreen();
   } else if (gameState === "playing") {
     updatePlayer();
+    updateAndDrawGameLetters(time);
     drawPlayer(time);
+    updateAndDrawCollectionEffects();
+    drawCollectedTray();
   }
 
   requestAnimationFrame(gameLoop);
