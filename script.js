@@ -23,6 +23,67 @@ let level2GateOpen = false;
 
 const keys = {};
 
+let isMuted = false;
+let audioCtx = null;
+
+function ensureAudioContext() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, duration, type = "sine", delay = 0, volume = 0.14) {
+  if (isMuted) return;
+  ensureAudioContext();
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playSound(effect) {
+  if (isMuted) return;
+  if (effect === "collect") {
+    playTone(523.25, 0.12, "triangle", 0, 0.14);
+    playTone(659.25, 0.14, "triangle", 0.05, 0.12);
+  } else if (effect === "correct") {
+    playTone(523.25, 0.15, "sine", 0, 0.15);
+    playTone(659.25, 0.15, "sine", 0.08, 0.15);
+    playTone(783.99, 0.25, "sine", 0.16, 0.16);
+  } else if (effect === "celebrate") {
+    playTone(523.25, 0.18, "triangle", 0, 0.16);
+    playTone(659.25, 0.18, "triangle", 0.1, 0.16);
+    playTone(783.99, 0.18, "triangle", 0.2, 0.16);
+    playTone(1046.5, 0.4, "triangle", 0.3, 0.18);
+  }
+}
+
+const muteButton = {
+  x: WIDTH - 112,
+  y: HEIGHT - 42,
+  w: 96,
+  h: 30
+};
+
 const player = {
   x: WIDTH / 2,
   y: HEIGHT - 85,
@@ -109,6 +170,7 @@ function checkWordCompletion() {
     wordsCompleted += 1;
 
     if (wordsCompleted >= LEVEL_WORDS_GOAL) {
+      playSound("celebrate");
       celebrationConfetti = Array.from({ length: 45 }, () => ({
         x: Math.random() * WIDTH,
         y: Math.random() * -HEIGHT,
@@ -123,6 +185,7 @@ function checkWordCompletion() {
       return;
     }
 
+    playSound("correct");
     feedbackMessage = {
       text: `Awesome! "${currentTargetWord}" +100 pts`,
       color: "#4ade80",
@@ -779,6 +842,24 @@ function drawHowToPlayScreen() {
   drawButton(buttons.back, hoveredButton === "back");
 }
 
+function drawMuteButton() {
+  ctx.save();
+  ctx.fillStyle = isMuted ? "rgba(244, 63, 94, 0.85)" : "rgba(15, 23, 42, 0.72)";
+  drawRoundedRect(muteButton.x, muteButton.y, muteButton.w, muteButton.h, 8);
+  ctx.fill();
+
+  ctx.strokeStyle = hoveredButton === "mute" ? "#ffffff" : "rgba(255, 255, 255, 0.4)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(isMuted ? "Sound: OFF" : "Sound: ON", muteButton.x + muteButton.w / 2, muteButton.y + muteButton.h / 2 + 1);
+  ctx.restore();
+}
+
 function updatePlayer() {
   let dx = 0;
   let dy = 0;
@@ -932,15 +1013,20 @@ function updateAndDrawGameLetters(time) {
       if (currentLevel >= 2) {
         collectionsLeft -= 1;
       }
+      playSound("collect");
       spawnCollectionEffect(item.x, item.y, item.letter, item.color);
       gameLetters.splice(i, 1);
       gameLetters.push(createGameLetter());
       continue;
     }
 
-    // Draw floating letter tile
+    // Draw floating letter tile with gentle pulse & tilt
+    const pulse = 1 + Math.sin(time * 0.005 + item.phase) * 0.07;
+    const tilt = Math.sin(time * 0.003 + item.phase) * 0.1;
     ctx.save();
     ctx.translate(item.x, item.y);
+    ctx.rotate(tilt);
+    ctx.scale(pulse, pulse);
 
     const size = item.radius * 2;
     ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
@@ -1241,7 +1327,9 @@ canvas.addEventListener("mousemove", (event) => {
   mousePos = getCanvasMousePos(event);
   hoveredButton = null;
 
-  if (gameState === "welcome") {
+  if (isInsideButton(mousePos, muteButton)) {
+    hoveredButton = "mute";
+  } else if (gameState === "welcome") {
     if (isInsideButton(mousePos, buttons.start)) hoveredButton = "start";
     else if (isInsideButton(mousePos, buttons.howToPlay)) hoveredButton = "howToPlay";
   } else if (gameState === "howToPlay") {
@@ -1257,8 +1345,16 @@ canvas.addEventListener("mousemove", (event) => {
 
 canvas.addEventListener("click", (event) => {
   const pos = getCanvasMousePos(event);
+  ensureAudioContext();
 
-  if (gameState === "welcome") {
+  if (isInsideButton(pos, muteButton)) {
+    isMuted = !isMuted;
+    return;
+  }
+
+  if (isInsideButton(mousePos, muteButton)) {
+    hoveredButton = "mute";
+  } else if (gameState === "welcome") {
     if (isInsideButton(pos, buttons.start)) {
       initGameLetters();
       gameState = "playing";
@@ -1348,7 +1444,9 @@ window.addEventListener("keyup", (event) => {
 function gameLoop(time) {
   drawBackground(time);
 
-  if (gameState === "welcome") {
+  if (isInsideButton(mousePos, muteButton)) {
+    hoveredButton = "mute";
+  } else if (gameState === "welcome") {
     updateAndDrawFloatingLetters(time);
     drawWelcomeScreen(time);
   } else if (gameState === "howToPlay") {
@@ -1377,6 +1475,7 @@ function gameLoop(time) {
     drawEndScreen(false);
   }
 
+  drawMuteButton();
   requestAnimationFrame(gameLoop);
 }
 
