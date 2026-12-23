@@ -11,7 +11,12 @@ let hoveredButton = null;
 const LEVEL_TIME_LIMIT = 60;
 const LEVEL_2_TIME_LIMIT = 60;
 const LEVEL_2_MAX_COLLECTIONS = 18;
-const LEVEL_WORDS_GOAL = 3;
+const LEVEL_1_WORDS_GOAL = 3;
+const LEVEL_2_WORDS_GOAL = 5;
+
+function getWordsGoal() {
+  return currentLevel >= 2 ? LEVEL_2_WORDS_GOAL : LEVEL_1_WORDS_GOAL;
+}
 let currentLevel = 1;
 let timeLeft = LEVEL_TIME_LIMIT;
 let collectionsLeft = Infinity;
@@ -142,7 +147,7 @@ function initGameLetters(level = 1) {
   collectionsLeft = currentLevel >= 2 ? LEVEL_2_MAX_COLLECTIONS : Infinity;
   lastFrameTime = performance.now();
   feedbackMessage = {
-    text: `Level ${currentLevel}: Complete ${LEVEL_WORDS_GOAL} words in ${timeLeft}s!`,
+    text: `Level ${currentLevel}: Complete ${getWordsGoal()} words in ${timeLeft}s!`,
     color: "#38bdf8",
     timer: 110
   };
@@ -176,7 +181,7 @@ function checkWordCompletion() {
     score += 100;
     wordsCompleted += 1;
 
-    if (wordsCompleted >= LEVEL_WORDS_GOAL) {
+    if (wordsCompleted >= getWordsGoal()) {
       playSound("celebrate");
       celebrationConfetti = Array.from({ length: 45 }, () => ({
         x: Math.random() * WIDTH,
@@ -804,7 +809,7 @@ function drawEndScreen(isWin) {
   ctx.fillStyle = "#f8fafc";
   ctx.font = "600 20px system-ui, sans-serif";
   ctx.fillText(
-    `Words Completed: ${wordsCompleted} / ${LEVEL_WORDS_GOAL}`,
+    `Words Completed: ${wordsCompleted} / ${getWordsGoal()}`,
     WIDTH / 2,
     205
   );
@@ -1194,7 +1199,7 @@ function drawTargetWordPanel() {
 
   ctx.fillStyle = "#4ade80";
   ctx.font = "bold 14px system-ui, sans-serif";
-  ctx.fillText(`Score: ${score}  |  Words: ${wordsCompleted}/${LEVEL_WORDS_GOAL}`, 32, 48);
+  ctx.fillText(`Score: ${score}  |  Words: ${wordsCompleted}/${getWordsGoal()}`, 32, 48);
 
   const timeColor = timeLeft <= 10 ? "#fb7185" : "#38bdf8";
   ctx.fillStyle = timeColor;
