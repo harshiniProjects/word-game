@@ -9,9 +9,12 @@ let mousePos = { x: 0, y: 0 };
 let hoveredButton = null;
 
 const LEVEL_TIME_LIMIT = 45;
+const LEVEL_2_TIME_LIMIT = 60;
+const LEVEL_2_MAX_COLLECTIONS = 18;
 const LEVEL_WORDS_GOAL = 3;
 let currentLevel = 1;
 let timeLeft = LEVEL_TIME_LIMIT;
+let collectionsLeft = Infinity;
 let wordsCompleted = 0;
 let lastFrameTime = 0;
 let celebrationConfetti = [];
@@ -31,7 +34,7 @@ const player = {
 const MAX_GAME_LETTERS = 10;
 const TARGET_WORDS_BY_LEVEL = {
   1: ["CAT", "DOG", "SUN", "BAT", "HAT", "PEN", "BOX", "CUP"],
-  2: ["STAR", "FROG", "TREE", "BOOK", "CAKE", "BIRD", "FISH", "MOON"]
+  2: ["STAR", "FROG", "TREE", "BOOK", "APPLE", "TIGER", "PLANT", "SMILE"]
 };
 let gameLetters = [];
 let collectedLetters = [];
@@ -67,10 +70,11 @@ function initGameLetters(level = 1) {
   placementHistory = [];
   if (level === 1) score = 0;
   wordsCompleted = 0;
-  timeLeft = LEVEL_TIME_LIMIT;
+  timeLeft = currentLevel >= 2 ? LEVEL_2_TIME_LIMIT : LEVEL_TIME_LIMIT;
+  collectionsLeft = currentLevel >= 2 ? LEVEL_2_MAX_COLLECTIONS : Infinity;
   lastFrameTime = performance.now();
   feedbackMessage = {
-    text: `Level ${currentLevel}: Complete ${LEVEL_WORDS_GOAL} words in ${LEVEL_TIME_LIMIT}s!`,
+    text: `Level ${currentLevel}: Complete ${LEVEL_WORDS_GOAL} words in ${timeLeft}s!`,
     color: "#38bdf8",
     timer: 110
   };
@@ -919,7 +923,15 @@ function updateAndDrawGameLetters(time) {
     const dist = Math.hypot(dx, dy);
 
     if (dist < player.radius + item.radius) {
+      if (currentLevel >= 2 && collectionsLeft <= 0) {
+        feedbackMessage = { text: "No letter picks left!", color: "#fb7185", timer: 70 };
+        continue;
+      }
+
       collectedLetters.push(item.letter);
+      if (currentLevel >= 2) {
+        collectionsLeft -= 1;
+      }
       spawnCollectionEffect(item.x, item.y, item.letter, item.color);
       gameLetters.splice(i, 1);
       gameLetters.push(createGameLetter());
@@ -1015,7 +1027,13 @@ function drawTargetWordPanel() {
   ctx.fillStyle = timeColor;
   ctx.font = "bold 16px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(`Time: ${Math.ceil(timeLeft)}s`, 430, 37);
+  ctx.fillText(`Time: ${Math.ceil(timeLeft)}s`, 430, currentLevel >= 2 ? 27 : 37);
+
+  if (currentLevel >= 2) {
+    ctx.fillStyle = collectionsLeft <= 4 ? "#fb7185" : "#facc15";
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.fillText(`Picks Left: ${collectionsLeft}`, 430, 48);
+  }
 
   // Undo button
   const canUndo = placementHistory.length > 0;
