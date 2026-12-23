@@ -19,9 +19,12 @@ const player = {
 };
 
 const MAX_GAME_LETTERS = 10;
+const TARGET_WORDS = ["CAT", "DOG", "SUN", "BAT", "HAT", "PEN", "BOX", "CUP"];
 let gameLetters = [];
 let collectedLetters = [];
 let collectionEffects = [];
+let currentTargetWord = "CAT";
+let wordSlots = [];
 
 function createGameLetter() {
   return {
@@ -40,6 +43,8 @@ function initGameLetters() {
   gameLetters = Array.from({ length: MAX_GAME_LETTERS }, createGameLetter);
   collectedLetters = [];
   collectionEffects = [];
+  currentTargetWord = TARGET_WORDS[Math.floor(Math.random() * TARGET_WORDS.length)];
+  wordSlots = Array(currentTargetWord.length).fill(null);
 }
 
 // Floating alphabet tiles for the welcome screen
@@ -605,26 +610,71 @@ function updateAndDrawCollectionEffects() {
   }
 }
 
-function drawCollectedTray() {
+function drawTargetWordPanel() {
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.6)";
-  drawRoundedRect(16, 12, WIDTH - 32, 40, 12);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+  drawRoundedRect(16, 10, WIDTH - 32, 54, 14);
   ctx.fill();
 
   ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
+  // Target word label
   ctx.fillStyle = "#fde047";
-  ctx.font = "bold 15px system-ui, sans-serif";
+  ctx.font = "bold 16px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("Collected:", 30, 32);
+  ctx.fillText(`Target: ${currentTargetWord}`, 32, 37);
+
+  // Empty slots for arranging the required letters
+  const slotSize = 36;
+  const gap = 10;
+  const totalSlotsWidth =
+    wordSlots.length * slotSize + (wordSlots.length - 1) * gap;
+  const startX = WIDTH - 32 - totalSlotsWidth;
+  const slotY = 19;
+
+  wordSlots.forEach((letter, index) => {
+    const sx = startX + index * (slotSize + gap);
+    ctx.fillStyle = letter ? "#22c55e" : "rgba(255, 255, 255, 0.12)";
+    drawRoundedRect(sx, slotY, slotSize, slotSize, 8);
+    ctx.fill();
+
+    ctx.strokeStyle = letter ? "#ffffff" : "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = letter ? "#ffffff" : "rgba(255, 255, 255, 0.35)";
+    ctx.font = "bold 20px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(letter || "_", sx + slotSize / 2, slotY + slotSize / 2 + 1);
+  });
+
+  ctx.restore();
+}
+
+function drawCollectedTray() {
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+  drawRoundedRect(16, 70, WIDTH - 32, 34, 10);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Collected:", 30, 87);
 
   const displayLetters = collectedLetters.slice(-14).join("  ");
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 18px system-ui, sans-serif";
-  ctx.fillText(displayLetters || "Touch letters to collect!", 118, 32);
+  ctx.font = "bold 16px system-ui, sans-serif";
+  ctx.fillText(displayLetters || "Touch letters to collect!", 112, 87);
   ctx.restore();
 }
 
@@ -795,6 +845,7 @@ function gameLoop(time) {
     updateAndDrawGameLetters(time);
     drawPlayer(time);
     updateAndDrawCollectionEffects();
+    drawTargetWordPanel();
     drawCollectedTray();
   }
 
