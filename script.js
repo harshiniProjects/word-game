@@ -766,7 +766,7 @@ function drawTargetWordPanel() {
   ctx.font = "bold 16px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(`Target: ${currentTargetWord}`, 32, 27);
+  ctx.fillText(`Level 1  |  Target: ${currentTargetWord}`, 32, 27);
 
   ctx.fillStyle = "#4ade80";
   ctx.font = "bold 14px system-ui, sans-serif";
@@ -776,7 +776,7 @@ function drawTargetWordPanel() {
   ctx.fillStyle = timeColor;
   ctx.font = "bold 16px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(`Time: ${Math.ceil(timeLeft)}s`, 420, 37);
+  ctx.fillText(`Time: ${Math.ceil(timeLeft)}s`, 430, 37);
 
   // Undo button
   const canUndo = placementHistory.length > 0;
