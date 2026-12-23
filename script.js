@@ -219,8 +219,8 @@ function drawWelcomeScreen(time) {
 
 function drawHowToPlayScreen() {
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-  drawRoundedRect(120, 60, WIDTH - 240, HEIGHT - 120, 22);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+  drawRoundedRect(70, 38, WIDTH - 140, HEIGHT - 76, 22);
   ctx.fill();
 
   ctx.strokeStyle = "#38bdf8";
@@ -228,22 +228,47 @@ function drawHowToPlayScreen() {
   ctx.stroke();
 
   ctx.fillStyle = "#fde047";
-  ctx.font = "800 34px system-ui, sans-serif";
+  ctx.font = "800 32px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("How to Play", WIDTH / 2, 115);
+  ctx.fillText("How to Play", WIDTH / 2, 82);
 
-  const instructions = [
-    "1. Click Start Game to begin your word challenge.",
-    "2. Select or catch floating letters to build valid words.",
-    "3. Longer words earn higher scores and bonus time.",
-    "4. Clear as many words as you can before time runs out!"
+  const sections = [
+    {
+      title: "Player Movement",
+      color: "#38bdf8",
+      text: "Move your character left and right using Left/Right Arrow keys or A / D."
+    },
+    {
+      title: "Letter Collection",
+      color: "#4ade80",
+      text: "Catch falling alphabet tiles to collect letters into your word tray."
+    },
+    {
+      title: "Word Building",
+      color: "#f472b6",
+      text: "Arrange collected letters into valid words and press Enter to score!"
+    },
+    {
+      title: "Keyboard Controls",
+      color: "#fb923c",
+      text: "A/D or Arrows: Move  |  Enter: Submit  |  Backspace: Clear  |  Esc: Back"
+    }
   ];
 
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "500 19px system-ui, sans-serif";
-  ctx.textAlign = "left";
-  instructions.forEach((line, index) => {
-    ctx.fillText(line, 165, 180 + index * 48);
+  sections.forEach((sec, index) => {
+    const y = 122 + index * 64;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+    drawRoundedRect(105, y, WIDTH - 210, 52, 10);
+    ctx.fill();
+
+    ctx.fillStyle = sec.color;
+    ctx.font = "bold 16px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(sec.title, 125, y + 20);
+
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "500 15px system-ui, sans-serif";
+    ctx.fillText(sec.text, 125, y + 40);
   });
   ctx.restore();
 
@@ -315,6 +340,26 @@ canvas.addEventListener("click", (event) => {
   } else if (gameState === "howToPlay") {
     if (isInsideButton(pos, buttons.back)) {
       gameState = "welcome";
+      hoveredButton = null;
+      canvas.style.cursor = "default";
+    }
+  }
+});
+
+window.addEventListener("keydown", (event) => {
+  if (gameState === "howToPlay") {
+    if (event.key === "Escape" || event.key === "Backspace" || event.key === "Enter") {
+      gameState = "welcome";
+      hoveredButton = null;
+      canvas.style.cursor = "default";
+    }
+  } else if (gameState === "welcome") {
+    if (event.key === "Enter") {
+      gameState = "playing";
+      hoveredButton = null;
+      canvas.style.cursor = "default";
+    } else if (event.key.toLowerCase() === "h") {
+      gameState = "howToPlay";
       hoveredButton = null;
       canvas.style.cursor = "default";
     }
