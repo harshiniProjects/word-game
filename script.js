@@ -8,6 +8,16 @@ let gameState = "welcome"; // "welcome" | "howToPlay" | "playing"
 let mousePos = { x: 0, y: 0 };
 let hoveredButton = null;
 
+const keys = {};
+
+const player = {
+  x: WIDTH / 2,
+  y: HEIGHT - 85,
+  radius: 26,
+  speed: 4.5,
+  facing: 1
+};
+
 // Floating alphabet tiles for the welcome screen
 const TILE_COLORS = [
   "#f43f5e",
@@ -423,21 +433,109 @@ function drawHowToPlayScreen() {
   drawButton(buttons.back, hoveredButton === "back");
 }
 
-function drawPlayingPlaceholder() {
+function updatePlayer() {
+  let dx = 0;
+  let dy = 0;
+
+  if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
+    dx -= 1;
+    player.facing = -1;
+  }
+  if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
+    dx += 1;
+    player.facing = 1;
+  }
+  if (keys["ArrowUp"] || keys["w"] || keys["W"]) {
+    dy -= 1;
+  }
+  if (keys["ArrowDown"] || keys["s"] || keys["S"]) {
+    dy += 1;
+  }
+
+  // Normalize diagonal movement
+  if (dx !== 0 && dy !== 0) {
+    const inv = 1 / Math.SQRT2;
+    dx *= inv;
+    dy *= inv;
+  }
+
+  player.x += dx * player.speed;
+  player.y += dy * player.speed;
+
+  // Keep player inside the game canvas
+  const marginX = player.radius + 6;
+  const marginTop = player.radius + 16;
+  const marginBottom = player.radius + 12;
+
+  player.x = Math.max(marginX, Math.min(WIDTH - marginX, player.x));
+  player.y = Math.max(marginTop, Math.min(HEIGHT - marginBottom, player.y));
+}
+
+function drawPlayer(time) {
+  const bob = Math.sin(time * 0.008) * 2.5;
+  const px = player.x;
+  const py = player.y + bob;
+
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
-  drawRoundedRect(WIDTH / 2 - 220, HEIGHT / 2 - 70, 440, 140, 18);
+  ctx.translate(px, py);
+
+  // Soft shadow on ground/below character
+  ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+  ctx.beginPath();
+  ctx.ellipse(0, player.radius + 4 - bob, 22, 7, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 28px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("Game Starting...", WIDTH / 2, HEIGHT / 2 - 15);
+  // Cute round body
+  const bodyGrad = ctx.createRadialGradient(-6, -8, 4, 0, 0, player.radius);
+  bodyGrad.addColorStop(0, "#fde047");
+  bodyGrad.addColorStop(1, "#f59e0b");
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+  ctx.fill();
 
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "16px system-ui, sans-serif";
-  ctx.fillText("Gameplay will be added in the next phase.", WIDTH / 2, HEIGHT / 2 + 25);
+  ctx.strokeStyle = "#b45309";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Little ears/antennae
+  ctx.fillStyle = "#fb923c";
+  ctx.beginPath();
+  ctx.arc(-16, -20, 7, 0, Math.PI * 2);
+  ctx.arc(16, -20, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Eyes (shifted slightly in facing direction)
+  const eyeOffsetX = player.facing * 3;
+  ctx.fillStyle = "#1e293b";
+  ctx.beginPath();
+  ctx.arc(-8 + eyeOffsetX, -4, 3.8, 0, Math.PI * 2);
+  ctx.arc(8 + eyeOffsetX, -4, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eye sparkles
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(-9 + eyeOffsetX, -5.5, 1.4, 0, Math.PI * 2);
+  ctx.arc(7 + eyeOffsetX, -5.5, 1.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rosy cheeks
+  ctx.fillStyle = "rgba(244, 63, 94, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(-14 + eyeOffsetX, 3, 4.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(14 + eyeOffsetX, 3, 4.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Happy smile
+  ctx.strokeStyle = "#78350f";
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(eyeOffsetX, 2, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -495,6 +593,8 @@ canvas.addEventListener("click", (event) => {
 });
 
 window.addEventListener("keydown", (event) => {
+  keys[event.key] = true;
+
   if (gameState === "howToPlay") {
     if (event.key === "Escape" || event.key === "Backspace" || event.key === "Enter") {
       gameState = "welcome";
@@ -511,19 +611,29 @@ window.addEventListener("keydown", (event) => {
       hoveredButton = null;
       canvas.style.cursor = "default";
     }
+  } else if (gameState === "playing") {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+    }
   }
+});
+
+window.addEventListener("keyup", (event) => {
+  keys[event.key] = false;
 });
 
 function gameLoop(time) {
   drawBackground(time);
-  updateAndDrawFloatingLetters(time);
 
   if (gameState === "welcome") {
+    updateAndDrawFloatingLetters(time);
     drawWelcomeScreen(time);
   } else if (gameState === "howToPlay") {
+    updateAndDrawFloatingLetters(time);
     drawHowToPlayScreen();
   } else if (gameState === "playing") {
-    drawPlayingPlaceholder();
+    updatePlayer();
+    drawPlayer(time);
   }
 
   requestAnimationFrame(gameLoop);
