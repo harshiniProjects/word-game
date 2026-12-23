@@ -28,6 +28,8 @@ let wordSlots = [];
 let placementHistory = [];
 let collectedTileRects = [];
 let slotRects = [];
+let score = 0;
+let feedbackMessage = { text: "", color: "#ffffff", timer: 0 };
 const undoButton = { x: 255, y: 19, w: 72, h: 36, label: "Undo" };
 
 function createGameLetter() {
@@ -48,8 +50,44 @@ function initGameLetters() {
   collectedLetters = [];
   collectionEffects = [];
   placementHistory = [];
+  score = 0;
+  feedbackMessage = { text: "", color: "#ffffff", timer: 0 };
   currentTargetWord = TARGET_WORDS[Math.floor(Math.random() * TARGET_WORDS.length)];
   wordSlots = Array(currentTargetWord.length).fill(null);
+}
+
+function nextTargetWord() {
+  const candidates = TARGET_WORDS.filter((w) => w !== currentTargetWord);
+  currentTargetWord = candidates[Math.floor(Math.random() * candidates.length)];
+  wordSlots = Array(currentTargetWord.length).fill(null);
+  placementHistory = [];
+}
+
+function checkWordCompletion() {
+  if (wordSlots.includes(null)) return;
+
+  const arranged = wordSlots.join("");
+  if (arranged === currentTargetWord) {
+    score += 100;
+    feedbackMessage = {
+      text: `Awesome! "${currentTargetWord}" +100 pts`,
+      color: "#4ade80",
+      timer: 90
+    };
+    nextTargetWord();
+  } else {
+    feedbackMessage = {
+      text: "Oops! Try again!",
+      color: "#fb7185",
+      timer: 80
+    };
+    // Return placed letters to collectedLetters for a quick retry
+    for (const letter of wordSlots) {
+      if (letter) collectedLetters.push(letter);
+    }
+    wordSlots = Array(currentTargetWord.length).fill(null);
+    placementHistory = [];
+  }
 }
 
 function placeCollectedLetter(collectedIndex) {
@@ -60,6 +98,8 @@ function placeCollectedLetter(collectedIndex) {
   const [letter] = collectedLetters.splice(collectedIndex, 1);
   wordSlots[emptySlotIndex] = letter;
   placementHistory.push({ slotIndex: emptySlotIndex, letter });
+
+  checkWordCompletion();
 }
 
 function removeLetterFromSlot(slotIndex) {
@@ -659,12 +699,16 @@ function drawTargetWordPanel() {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Target word label
+  // Target word & Score label
   ctx.fillStyle = "#fde047";
   ctx.font = "bold 16px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(`Target: ${currentTargetWord}`, 32, 37);
+  ctx.fillText(`Target: ${currentTargetWord}`, 32, 27);
+
+  ctx.fillStyle = "#4ade80";
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.fillText(`Score: ${score}`, 32, 48);
 
   // Undo button
   const canUndo = placementHistory.length > 0;
@@ -707,6 +751,28 @@ function drawTargetWordPanel() {
     ctx.fillText(letter || "_", sx + slotSize / 2, slotY + slotSize / 2 + 1);
   });
 
+  ctx.restore();
+}
+
+function drawFeedbackMessage() {
+  if (feedbackMessage.timer <= 0) return;
+  feedbackMessage.timer -= 1;
+
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, feedbackMessage.timer / 20);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+  drawRoundedRect(WIDTH / 2 - 170, 118, 340, 44, 12);
+  ctx.fill();
+
+  ctx.strokeStyle = feedbackMessage.color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = feedbackMessage.color;
+  ctx.font = "bold 18px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(feedbackMessage.text, WIDTH / 2, 140);
   ctx.restore();
 }
 
@@ -952,6 +1018,7 @@ function gameLoop(time) {
     updateAndDrawCollectionEffects();
     drawTargetWordPanel();
     drawCollectedTray();
+    drawFeedbackMessage();
   }
 
   requestAnimationFrame(gameLoop);
